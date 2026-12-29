@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.9] - 2026-12-29
+
+### Fixed
+- Derive the bootstrap version assertion from the package manifest instead of pinning the previous version in a test.
+- Keep the current version visible in both Chinese and English market-install guides so the package discovery check remains aligned.
+
 ## [0.2.8] - 2026-12-29
 
 ### Fixed

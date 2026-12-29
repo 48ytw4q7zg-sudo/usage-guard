@@ -11,7 +11,8 @@ The package version follows `<upstream-major>.<upstream-minor>.<project-main-sub
 - The fifth post-baseline `main` submission was `0.2.5` (submission 5; governance baseline).
 - The sixth post-baseline `main` submission was `0.2.6` (submission 6; CI hygiene scan).
 - The seventh post-baseline `main` submission was `0.2.7` (submission 7; deterministic test cleanup and serialized Node test execution).
-- The eighth post-baseline `main` submission is `0.2.8` (submission 8; fsync-backed atomic JSON snapshots and temp-file cleanup).
+- The eighth post-baseline `main` submission was `0.2.8` (submission 8; fsync-backed atomic JSON snapshots and temp-file cleanup).
+- The ninth post-baseline `main` submission is `0.2.9` (submission 9; version-derived bootstrap checks and bilingual market-install version metadata).
 - For every subsequent submission to `main`, increase the final numeric field by exactly one: `0.2.8`, `0.2.9`, and so on. Do not use CI run numbers or release upload counts.
 - If the upstream major/minor compatibility line changes, update the first two fields and continue the same project submission counter.
 - `package.json` is the single source of truth for the plugin version.

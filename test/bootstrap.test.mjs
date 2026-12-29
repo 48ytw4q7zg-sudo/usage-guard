@@ -12,7 +12,8 @@ test("the shipped Magpie package passes its first-run dependency and file check"
   const report = assertInstallReady(ROOT);
   assert.equal(report.ok, true);
   assert.equal(report.packageName, "magpie-usage-guard");
-  assert.equal(report.version, "0.2.7");
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  assert.equal(report.version, manifest.version);
   assert.equal(report.dependencyCount, 0);
   assert.deepEqual(report.dependencies, []);
   assert.match(report.runtime, /^(Bun|Node) /);
