@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+- Normalize archive field names before secret filtering so camelCase, hyphenated and provider-prefixed credentials are excluded recursively.
+
+
 ## [0.2.9] - 2026-12-29
 
 ### Fixed
