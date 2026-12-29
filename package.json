@@ -1,6 +1,6 @@
 {
   "name": "magpie-usage-guard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Independent durable usage ledger guard for Magpie — SHA-256 WAL archive, deletion protection, audited non-duplicating restore for direct/session, gateway and reported usage.",
   "type": "module",
   "main": "./index.mjs",
@@ -15,7 +15,11 @@
     "ui",
     "README.md",
     "README.en.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md",
+    "PROJECT_VERSIONING.md",
+    "INSTALLATION.md",
+    "SECURITY.md"
   ],
   "engines": {
     "magpie": ">=0.1.7926",

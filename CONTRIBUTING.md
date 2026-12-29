@@ -16,7 +16,7 @@ Requires PowerShell 7+ (`pwsh`) on Windows (do **not** use Windows PowerShell 5.
 
 ```powershell
 # 1. Unit, integration, fault-injection, golden and property tests (Node 22)
-node --test --test-timeout=120000 test/usage-guard.test.mjs test/guard-v2.test.mjs test/property.test.mjs
+node --test --test-timeout=120000 test/*.test.mjs
 
 # 2. Same suites on Bun (Magpie's runtime)
 bun test --timeout 120000 test/
@@ -43,9 +43,9 @@ pwsh -NoProfile -File scripts/lifecycle-test.ps1 -PluginDir "<plugin-dir>"
 ```
 `lifecycle-test.ps1` only restarts the plugin and checks status/preview read-only — it never posts restore rows into Magpie.
 
-## Pull Request Checklist
+## Project versioning\n\nFollow `PROJECT_VERSIONING.md`: increment the final version field once for every new main submission, and update `package.json`, `CHANGELOG.md` and the user-facing installation docs together.\n\n## Pull Request Checklist
 
-- [ ] Tests pass on **both** Node 20/22 and Bun.
+- [ ] Tests pass on **both** Node 20/22 and Bun, including the market-manifest and first-run bootstrap tests.
 - [ ] `node scripts/secret-scan.mjs` exits with `0` and `git status` shows no `.ndjson`, `*.zip`, lock or token files.
 - [ ] `CHANGELOG.md` updated under `Unreleased` or the target version.
 - [ ] If behavior or roadmap status changes, update `README.md`, `README.en.md` and the exact status column in `ROADMAP.md` (do not overclaim).

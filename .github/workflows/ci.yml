@@ -34,7 +34,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test --test-timeout=120000 test/usage-guard.test.mjs test/guard-v2.test.mjs test/property.test.mjs
+      - run: node --test --test-timeout=120000 test/*.test.mjs
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

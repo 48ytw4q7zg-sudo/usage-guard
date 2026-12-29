@@ -3,11 +3,12 @@
 [![CI](https://github.com/48ytw4q7zg-sudo/magpie-usage-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/48ytw4q7zg-sudo/magpie-usage-guard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**[中文 README](README.md)** · [108-item Roadmap Mapping](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Test & Benchmark Report](docs/TEST_REPORT.md) · [Changelog](CHANGELOG.md)
+**[中文 README](README.md)** · [Installation details](INSTALLATION.md) · [108-item Roadmap Mapping](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Test & Benchmark Report](docs/TEST_REPORT.md) · [Changelog](CHANGELOG.md)
 
 An independent, durable usage ledger guard plugin for [Magpie](https://github.com/topics/magpie-plugin). It continuously mirrors your usage rows into an **external directory outside Magpie, your agents, and the plugin folder**, protected by a SHA-256 write-ahead log. If you uninstall an agent (e.g. Claude Code, Claude Desktop, Codex) or delete its session JSONL files, your historical usage **stays preserved** — and can optionally be restored back into Magpie through a safety-first, audited workflow.
 
-- **Zero external npm runtime dependencies** (Node built-ins only; runs on Magpie's **Bun 1.5** runtime and **Node 20/22**).
+- **Zero external npm runtime dependencies** (Node built-ins only; runs on Magpie's **Bun 1.5** runtime and **Node 20/22**; no separate runtime download is needed for market installation).
+- **Market-ready first-run setup**: GitHub `magpie-plugin` discovery, package integrity/dependency validation and automatic local-service startup on first page open.
 - **`magpie.permissions: []`** and loopback-only HTTP server (`127.0.0.1` only).
 - **`autoRestore` is `false` by default**: it archives automatically, and **never** writes back to Magpie without your explicit confirmation (or explicitly opting into auto-restore).
 
@@ -39,42 +40,72 @@ Magpie's `kept-calls` protection triggers only when a session is deleted *throug
 
 ## Install, Upgrade, Uninstall
 
-Local directory installation with `magpie plugin add --yes <dir>` has been verified against a live Magpie installation. (Direct git-URL install is not verified here; install from an extracted folder or cloned repository.)
+> Current main version: `0.2.1`. The public repository carries the GitHub topic `magpie-plugin` for Magpie's Unofficial discovery list.
 
-### Option A — Release ZIP
-1. Download `magpie-usage-guard-0.2.0.zip` from [Releases](https://github.com/48ytw4q7zg-sudo/magpie-usage-guard/releases) and extract it to a permanent folder (e.g. `C:\Tools\magpie-usage-guard`). Ensure `index.mjs` and `package.json` sit inside the folder you pass to Magpie (`.../magpie-usage-guard/`).
-2. Install:
-   ```powershell
-   magpie plugin add --yes "C:\Tools\magpie-usage-guard\magpie-usage-guard"
-   ```
-3. Open **Usage Guard / 用量守护** from Magpie's plugin pages, or visit `http://127.0.0.1:3498/` locally.
+### One-click install from Magpie Plugins (recommended)
 
-### Option B — Clone from source
+1. Open Magpie → **Plugins → Discover → Unofficial**.
+2. Search for `Usage Guard`, `用量守护`, or `magpie-usage-guard`.
+3. Open the listing published from this GitHub repository and click **Install**.
+4. After installation, open the **Usage Guard / 用量守护** page. The Magpie host starts the local service and initializes the external archive automatically.
+
+Unofficial means the public repository is discovered by its GitHub topic; it does not mean Magpie has reviewed or endorsed the plugin. Refresh Discover later if the topic or market cache has only just changed.
+
+### Install directly from GitHub
+
 ```powershell
-git clone https://github.com/48ytw4q7zg-sudo/magpie-usage-guard.git
-magpie plugin add --yes "./magpie-usage-guard"
+magpie plugin add github:48ytw4q7zg-sudo/magpie-usage-guard
 ```
 
-### Upgrading from 0.1.x
-Source edits are not hot-reloaded into a running host service. Use `off -> add --yes -> on`. Your v0.1 external archive (flat snapshots + un-hashed legacy journal lines) is read transparently by v0.2 with zero migration loss:
+Magpie supports the `github:owner/repo` plugin spec. No pre-download, extraction or local folder path is required. The older `v0.2.0` ZIP remains available on [Releases](https://github.com/48ytw4q7zg-sudo/magpie-usage-guard/releases) as a local-directory fallback; installing from the market/GitHub is the recommended way to get current `main`.
+
+### Automatic dependencies and first startup
+
+- **Package installation:** Magpie's bundled Bun resolves dependencies declared in `package.json`. Magpie deliberately installs packages with lifecycle scripts disabled, so this project does not rely on `postinstall`.
+- **Runtime dependencies:** Usage Guard currently declares **zero external npm runtime dependencies** and uses Node/Bun built-in modules only. A normal market installation does not need to download Node.js, Python, npm packages or model weights.
+- **Automatic check:** On the first page open, Magpie loads `index.mjs`. The plugin checks its version, entry point, page assets, service port, runtime version and whether any declared dependency is resolvable. An incomplete package fails with an actionable reinstall message instead of silently running partially.
+- **Automatic initialization:** After the check passes, the host starts the local service (default `127.0.0.1:3498`), initializes the service token and external archive. The default archive is `~/MagpieUsageArchive` (on Windows, under the user's home directory).
+- **Page connection:** The page uses Magpie's `magpie.service` bridge to reach the local server; no manual token URL is needed.
+
+You do **not** need to run `npm install`, `pip install`, download Bun/Node, or execute a setup script. Usage Guard is a ledger archive plugin, not a model plugin: it does not download LLM weights or use `magpie-privacy-ensemble`'s Python/CUDA installer.
+
+### Requirements
+
+- Magpie desktop `>= 0.1.7926`, matching `package.json`'s minimum version.
+- End users do not need to install Node.js; Magpie provides the Bun host runtime. Node.js 20+ or Bun is only needed for development, tests and the offline CLI.
+- The plugin declares `magpie.permissions: []`; its HTTP service binds to `127.0.0.1` only.
+
+### Legacy local ZIP / directory installation
+
+```powershell
+# Extract the v0.2.0 ZIP to a permanent directory with package.json and index.mjs inside it
+magpie plugin add --yes "C:\\Tools\\magpie-usage-guard\\magpie-usage-guard"
+magpie plugin on "C:\\Tools\\magpie-usage-guard\\magpie-usage-guard"
+```
+
+### Upgrading and uninstalling
+
+Upgrading from `0.1.x` to `0.2.x` does not require archive migration; v0.2 reads the older flat snapshots and un-hashed journal lines. For a market-installed plugin, use Magpie's installed-plugin update action. For a local-directory installation, re-add the same directory:
+
 ```powershell
 magpie plugin off "<your-plugin-dir>"
 magpie plugin add --yes "<your-plugin-dir>"
 magpie plugin on "<your-plugin-dir>"
 ```
-You can also run the lifecycle regression check (PowerShell 7+ required; **never posts test usage to Magpie**):
+
+The read-only lifecycle regression script (PowerShell 7+, never posts test usage to Magpie) is:
+
 ```powershell
 pwsh -NoProfile -File scripts/lifecycle-test.ps1 -PluginDir "<your-plugin-dir>"
 ```
 
-### Uninstalling the plugin
+Uninstall:
+
 ```powershell
 magpie plugin rm "<your-plugin-dir-or-name>"
 ```
-(`magpie plugin rm <name>` is the verified Magpie CLI subcommand — see `magpie plugin --help`.)
-Removing or turning off `magpie-usage-guard` **does not delete `~/MagpieUsageArchive`**. Before uninstalling *agents* such as Claude Code, use the UI button **"Pre-uninstall gate bundle"** (`POST /api/bundle` with `{"kind":"pre-uninstall"}`) to download a ZIP with snapshot, manifest, state, summary, recovery instructions and `SHA256SUMS.txt`.
 
----
+Turning off or removing Usage Guard **does not delete** `~/MagpieUsageArchive`. Before uninstalling an agent such as Claude Code, generate the UI's pre-uninstall protection bundle and verify `SHA256SUMS.txt`.
 
 ## Configuration Highlights
 

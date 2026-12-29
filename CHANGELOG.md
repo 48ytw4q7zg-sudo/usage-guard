@@ -1,7 +1,24 @@
 # Changelog
 
 All notable changes to `magpie-usage-guard` are documented here.
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.2.1] - 2026-12-29
+
+### Added
+- GitHub `magpie-plugin` topic-based discovery and direct Magpie GitHub-install instructions in Chinese and English.
+- A first-run package bootstrap check for package metadata, required runtime/UI files, service-port consistency, supported runtime and declared dependency resolution.
+- A dedicated installation guide explaining Magpie's built-in Bun dependency installation and why this zero-dependency plugin does not need a `postinstall` installer.
+
+### Fixed
+- Align the documented minimum Magpie version with `engines.magpie >=0.1.7926`.
+- Replace obsolete documentation that described GitHub installation as unsupported; Magpie's plugin manager accepts `github:owner/repo` specs.
+- Expand CI's Node test command to include market-manifest and bootstrap regressions.
+
+### Preserved
+- The v0.2.0 external archive format, SHA-256 WAL, restore guardrails and existing data compatibility.
+- The historical v0.2.0 tag and release asset.
+- Zero external npm runtime dependencies and `magpie.permissions: []`.
 
 ## [0.2.0] - 2026-12-29
 
