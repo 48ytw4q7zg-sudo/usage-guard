@@ -5,8 +5,9 @@ The package version follows `<upstream-major>.<upstream-minor>.<project-main-sub
 - The upstream compatibility line for this repository is `0.2`.
 - The existing `v0.2.0` release and its single baseline `main` commit (`8dcf76a9e01b06ef47f4e538b4c5b55551d05771`) are the baseline, counted as submission 0 for this policy.
 - The first post-baseline `main` submission was `0.2.1` (submission 1).
-- This is the second post-baseline `main` submission, so the project version is `0.2.2` (submission 2).
-- For every subsequent submission to `main`, increase the final numeric field by exactly one: `0.2.3`, `0.2.4`, and so on. Do not use CI run numbers or release upload counts.
+- The second post-baseline `main` submission was `0.2.2` (submission 2).
+- This is the third post-baseline `main` submission, so the project version is `0.2.3` (submission 3).
+- For every subsequent submission to `main`, increase the final numeric field by exactly one: `0.2.4`, `0.2.5`, and so on. Do not use CI run numbers or release upload counts.
 - If the upstream major/minor compatibility line changes, update the first two fields and continue the same project submission counter.
 - `package.json` is the single source of truth for the plugin version.
 - Every `main` submission must update this file, `package.json`, `CHANGELOG.md`, both READMEs where relevant, and regression tests.

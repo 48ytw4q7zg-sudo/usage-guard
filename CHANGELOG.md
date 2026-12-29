@@ -3,6 +3,15 @@
 All notable changes to `magpie-usage-guard` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.3] - 2026-12-29
+
+### Fixed
+- Derive README version assertions from `package.json` instead of hard-coding the previous project version.
+- Keep package, versioning policy, Chinese/English READMEs, installation guide and bootstrap tests synchronized at 0.2.3.
+
+All notable changes to `magpie-usage-guard` are documented here.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
 ## [0.2.2] - 2026-12-29
 
 ### Fixed

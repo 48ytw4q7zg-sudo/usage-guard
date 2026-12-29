@@ -1,6 +1,6 @@
 # Magpie installation · Usage Guard
 
-Project version: `0.2.2`.
+Project version: `0.2.3`.
 
 ## Discover and install from Magpie
 

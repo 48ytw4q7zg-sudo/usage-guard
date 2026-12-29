@@ -36,7 +36,7 @@ test("Chinese and English guides explain one-click market install and first-page
     const text = read(file);
     assert.match(text, /magpie-plugin/);
     assert.match(text, /github:48ytw4q7zg-sudo\/magpie-usage-guard/);
-    assert.match(text, /0\.2\.1/);
+    assert.match(text, new RegExp(pkg.version.replaceAll(".", "\\.")));
   }
   const install = read("../INSTALLATION.md");
   assert.match(install, /magpie plugin add github:48ytw4q7zg-sudo\/magpie-usage-guard/);
