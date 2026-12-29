@@ -254,13 +254,9 @@ test("Usage Guard: archive, deletion protection, dedup, restore idempotency, res
   const tmpRoot = await mkdtemp(join(os.tmpdir(), "ug-test-"));
   const archiveDir = join(tmpRoot, "archive");
   const configDir = join(tmpRoot, "config");
-  t.after(async () => {
-    await rm(tmpRoot, { recursive: true, force: true });
-  });
 
   const t0 = new Date(Date.now() - 3600_000).toISOString();
   const mock = await createMockMagpie(t0);
-  t.after(() => mock.close());
 
   // Build synthetic baseline: 8 session rows (claude direct), 5 gateway rows, 2 reported rows
   const sessionRows = [];
@@ -293,7 +289,10 @@ test("Usage Guard: archive, deletion protection, dedup, restore idempotency, res
 
   let srv = await startServer({ port: 0, configDir, options });
   t.after(async () => {
-    await srv.close();
+    // Stop both listeners before deleting their backing archive/config directories.
+    await srv.close().catch(() => {});
+    await mock.close().catch(() => {});
+    await rm(tmpRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   });
 
   const token = JSON.parse(await readFile(join(configDir, "service-token.json"), "utf8")).token;

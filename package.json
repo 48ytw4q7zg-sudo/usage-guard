@@ -1,6 +1,6 @@
 {
   "name": "magpie-usage-guard",
-  "version": "0.2.4",
+  "version": "0.2.7",
   "description": "Independent durable usage ledger guard for Magpie — SHA-256 WAL archive, deletion protection, audited non-duplicating restore for direct/session, gateway and reported usage.",
   "type": "module",
   "main": "./index.mjs",
@@ -47,8 +47,8 @@
     "data-durability"
   ],
   "scripts": {
-    "test": "node --test --test-timeout=120000 test/*.test.mjs",
-    "test:node": "node --test --test-timeout=120000 test/*.test.mjs",
+    "test": "node --test --test-concurrency=1 --test-timeout=120000 test/*.test.mjs",
+    "test:node": "node --test --test-concurrency=1 --test-timeout=120000 test/*.test.mjs",
     "test:bun": "bun test --timeout 120000 test/",
     "test:e2e": "node scripts/ui-e2e-smoke.mjs",
     "bench": "node scripts/bench-200k.mjs",

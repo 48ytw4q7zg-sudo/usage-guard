@@ -3,6 +3,24 @@
 All notable changes to `magpie-usage-guard` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.7] - 2026-12-29
+
+### Fixed
+- Close the local Usage Guard HTTP service and its mock gateway before removing the temporary archive/config tree in the primary integration test.
+- Serialize the Node test files in CI and the package test scripts to prevent cross-file resource contention during filesystem-heavy tests.
+
+### Preserved
+- No changes to production archive, WAL, restore or accounting behavior.
+- No changes to user archives or the v0.2.0 Release artifact.
+
+## [0.2.6] - 2026-12-29
+
+- Added precise Git conflict marker syntax to the repository hygiene check.
+
+## [0.2.5] - 2026-12-29
+
+- Added Code Owners and repository governance checks.
+
 ## [0.2.4] - 2026-12-29
 
 ### Fixed

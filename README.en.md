@@ -40,7 +40,7 @@ Magpie's `kept-calls` protection triggers only when a session is deleted *throug
 
 ## Install, Upgrade, Uninstall
 
-> Current main version: `0.2.4`. The public repository carries the GitHub topic `magpie-plugin` for Magpie's Unofficial discovery list.
+> Current main version: `0.2.7`. The public repository carries the GitHub topic `magpie-plugin` for Magpie's Unofficial discovery list.
 
 ### One-click install from Magpie Plugins (recommended)
 
