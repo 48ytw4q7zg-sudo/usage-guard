@@ -1,0 +1,7 @@
+# Default reviewer
+* @48ytw4q7zg-sudo
+
+# Archive integrity, restore safety and server boundary
+/lib/ @48ytw4q7zg-sudo
+/test/ @48ytw4q7zg-sudo
+/.github/ @48ytw4q7zg-sudo
