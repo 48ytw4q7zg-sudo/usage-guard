@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+- Normalize archive field names before secret filtering so camelCase, hyphenated and provider-prefixed credentials are excluded recursively.
+
+
+### Reliability
+- Commit archive feed, restore and revert state in memory only after their WAL records have been appended and fsynced.
+- Quarantine and terminate an unterminated journal tail during startup so later valid records cannot be concatenated onto a torn write.
+- Keep failed state-snapshot writes retryable by advancing the successful-write clock only after atomic replacement succeeds.
+
+### Tests
+- Inject partial WAL writes and ENOSPC during feed persistence and restore-marker commits, then verify quarantine, restart recovery and retry behavior.
+
 ## [0.2.9] - 2026-12-29
 
 ### Fixed

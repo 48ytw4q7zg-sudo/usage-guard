@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import { join } from "node:path";
-import { writeJSONAtomic } from "../lib/store.mjs";
+import { ArchiveStore, writeJSONAtomic } from "../lib/store.mjs";
 
 async function withTempDir(fn) {
   const root = await mkdtemp(join(os.tmpdir(), "usage-guard-atomic-"));
@@ -54,5 +54,81 @@ test("writeJSONAtomic rejects undefined and creates no partial snapshot", async 
     const target = join(root, "state.json");
     await assert.rejects(() => writeJSONAtomic(target, undefined), /not JSON serializable/);
     assert.deepEqual(await readdir(root), []);
+  });
+});
+
+test("partial WAL writes and ENOSPC do not publish uncommitted feed or restore state", async () => {
+  await withTempDir(async (root) => {
+    class FaultInjectingArchiveStore extends ArchiveStore {
+      failOperation = null;
+
+      async _writeJournalOps(ops) {
+        if (this.failOperation && ops.some((op) => op.op === this.failOperation)) {
+          this.failOperation = null;
+          // Simulate power loss / a full disk after only a torn WAL prefix reached disk.
+          await appendFile(this.journalPath, '{"rev":999,"op":"upsert","entry":', "utf8");
+          const error = new Error("No space left on device");
+          error.code = "ENOSPC";
+          throw error;
+        }
+        return super._writeJournalOps(ops);
+      }
+    }
+
+    const dir = join(root, "archive");
+    const row = {
+      id: "fault-row",
+      seq: 1,
+      t: "2026-12-29T10:00:00Z",
+      origin: "session",
+      model: "fixture-model",
+      cost: 0.25,
+      in: 10,
+      out: 20,
+    };
+
+    const first = new FaultInjectingArchiveStore(dir);
+    await first.init();
+    first.failOperation = "upsert";
+    await assert.rejects(
+      first.applyFeed({ rows: [row] }),
+      (error) => error.code === "ENOSPC",
+    );
+    assert.equal(first.getEntry(row.id), null, "failed WAL append must not publish staged rows");
+    await first.close();
+
+    const afterCrash = new FaultInjectingArchiveStore(dir);
+    await afterCrash.init();
+    assert.equal(afterCrash.integrity.quarantinedLines, 1, "torn journal tail is quarantined after restart");
+    assert.equal(afterCrash.getEntry(row.id), null);
+    await afterCrash.applyFeed({ rows: [row] });
+    assert.ok(afterCrash.getEntry(row.id), "replaying the same feed after recovery must persist it");
+
+    afterCrash.failOperation = "restore";
+    await assert.rejects(
+      afterCrash.markRestored([{ id: row.id, rid: "ug-fault-row" }], { batchId: "fault-batch-1" }),
+      (error) => error.code === "ENOSPC",
+    );
+    assert.equal(afterCrash.getEntry(row.id).restoredAt, null,
+      "a failed restore marker must not appear committed in memory");
+    await afterCrash.close();
+
+    const afterRestoreCrash = new FaultInjectingArchiveStore(dir);
+    await afterRestoreCrash.init();
+    assert.equal(afterRestoreCrash.getEntry(row.id).restoredAt, null,
+      "interrupted restore marker must remain uncommitted after restart");
+    await afterRestoreCrash.markRestored(
+      [{ id: row.id, rid: "ug-fault-row" }],
+      { batchId: "fault-batch-1" },
+    );
+    await afterRestoreCrash.close();
+
+    const finalStore = new ArchiveStore(dir);
+    await finalStore.init();
+    assert.equal(finalStore.getEntry(row.id).restoredRid, "ug-fault-row");
+    assert.equal(finalStore.getEntry(row.id).restoredBatchId, "fault-batch-1");
+    assert.equal(finalStore.integrity.quarantinedLines, 2,
+      "both interrupted WAL tails are quarantined without losing the valid record");
+    await finalStore.close();
   });
 });
