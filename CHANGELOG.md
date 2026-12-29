@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.8] - 2026-12-29
+
+### Fixed
+- Flush JSON snapshots to the temp file before atomic replacement, then sync the parent directory where supported.
+- Remove incomplete temp files on serialization/write/replace failures so the prior state file remains intact.
+
+### Tests
+- Cover secure file mode, replacement semantics, temp-file cleanup and invalid JSON values.
+
 All notable changes to `magpie-usage-guard` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 

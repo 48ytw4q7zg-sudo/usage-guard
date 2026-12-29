@@ -6,7 +6,7 @@
 
 **[English README](README.en.md)** · [安装说明](INSTALLATION.md) · [完整 108 条路线图映射](ROADMAP.md) · [架构说明](docs/ARCHITECTURE.md) · [测试与压测报告](docs/TEST_REPORT.md) · [更新日志](CHANGELOG.md)
 
-> **一句话定位**：在 Magpie **外部的独立目录**实时抄录并永久保全用量账本（带 SHA-256 校验 WAL），即使卸载 Claude Code / Claude Desktop / Codex 或直接删除 Agent 会话文件，用量也不会丢；需要补回 Magpie 时，通过五层判重漏斗 + 金额熔断 + 幂等批次安全、可审计地写回。
+> **一句话定位**：在 Magpie **外部的独立目录**实时抄录并永久保全用量账本（带 SHA-256 校验、fsync 的 WAL；状态 JSON 使用 fsync + 原子替换写入），即使卸载 Claude Code / Claude Desktop / Codex 或直接删除 Agent 会话文件，用量也不会丢；需要补回 Magpie 时，通过五层判重漏斗 + 金额熔断 + 幂等批次安全、可审计地写回。
 
 - **零外部 npm 运行时依赖**（纯 Node 内置模块，同时兼容 Magpie 宿主 **Bun 1.5** 与 **Node 20/22**；市场安装时无需额外安装运行库）
 - **市场一键安装**：仓库使用 GitHub Topic `magpie-plugin`；安装后首次打开页面自动运行包完整性和依赖检查并启动本机服务

@@ -5,7 +5,7 @@
 
 **[中文 README](README.md)** · [Installation details](INSTALLATION.md) · [108-item Roadmap Mapping](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Test & Benchmark Report](docs/TEST_REPORT.md) · [Changelog](CHANGELOG.md)
 
-An independent, durable usage ledger guard plugin for [Magpie](https://github.com/topics/magpie-plugin). It continuously mirrors your usage rows into an **external directory outside Magpie, your agents, and the plugin folder**, protected by a SHA-256 write-ahead log. If you uninstall an agent (e.g. Claude Code, Claude Desktop, Codex) or delete its session JSONL files, your historical usage **stays preserved** — and can optionally be restored back into Magpie through a safety-first, audited workflow.
+An independent, durable usage ledger guard plugin for [Magpie](https://github.com/topics/magpie-plugin). It continuously mirrors your usage rows into an **external directory outside Magpie, your agents, and the plugin folder**, protected by a SHA-256 write-ahead log. JSON state snapshots are flushed before atomic replacement, with temp-file cleanup on failure. If you uninstall an agent (e.g. Claude Code, Claude Desktop, Codex) or delete its session JSONL files, your historical usage **stays preserved** — and can optionally be restored back into Magpie through a safety-first, audited workflow.
 
 - **Zero external npm runtime dependencies** (Node built-ins only; runs on Magpie's **Bun 1.5** runtime and **Node 20/22**; no separate runtime download is needed for market installation).
 - **Market-ready first-run setup**: GitHub `magpie-plugin` discovery, package integrity/dependency validation and automatic local-service startup on first page open.
