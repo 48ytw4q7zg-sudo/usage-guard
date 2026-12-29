@@ -12,7 +12,7 @@ test("the shipped Magpie package passes its first-run dependency and file check"
   const report = assertInstallReady(ROOT);
   assert.equal(report.ok, true);
   assert.equal(report.packageName, "magpie-usage-guard");
-  assert.equal(report.version, "0.2.1");
+  assert.equal(report.version, "0.2.2");
   assert.equal(report.dependencyCount, 0);
   assert.deepEqual(report.dependencies, []);
   assert.match(report.runtime, /^(Bun|Node) /);
@@ -29,7 +29,7 @@ test("bootstrap detects a dependency that the package manager did not install", 
   try {
     const manifest = {
       name: "magpie-usage-guard",
-      version: "0.2.1",
+      version: "0.2.2",
       main: "./index.mjs",
       engines: { node: ">=20", magpie: ">=0.1.7926" },
       dependencies: { "usage-guard-test-dependency-that-does-not-exist": "1.0.0" },

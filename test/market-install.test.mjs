@@ -40,7 +40,7 @@ test("Chinese and English guides explain one-click market install and first-page
   }
   const install = read("../INSTALLATION.md");
   assert.match(install, /magpie plugin add github:48ytw4q7zg-sudo\/magpie-usage-guard/);
-  assert.match(install, /首次打开|first opening/i);
+  assert.match(install, /首次打开|first time/i);
 });
 
 test("the declared minimum Magpie version and runtime contract match the package entry", () => {

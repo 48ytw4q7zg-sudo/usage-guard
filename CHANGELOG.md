@@ -3,6 +3,15 @@
 All notable changes to `magpie-usage-guard` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.2] - 2026-12-29
+
+### Fixed
+- Match the first-page startup assertion to the actual installation-guide wording ("first time").
+- Keep package, Chinese/English READMEs, installation guide, version policy and bootstrap tests aligned at project version 0.2.2.
+
+All notable changes to `magpie-usage-guard` are documented here.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
 ## [0.2.1] - 2026-12-29
 
 ### Added
