@@ -3,6 +3,15 @@
 All notable changes to `magpie-usage-guard` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.4] - 2026-12-29
+
+### Fixed
+- Install a known Chrome binary in the Ubuntu CI job and pass its explicit path to the real Chromium CDP E2E test, avoiding runner-dependent browser shims.
+- Keep package, versioning policy, Chinese/English READMEs, installation guide and bootstrap tests synchronized at 0.2.4.
+
+All notable changes to `magpie-usage-guard` are documented here.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
 ## [0.2.3] - 2026-12-29
 
 ### Fixed

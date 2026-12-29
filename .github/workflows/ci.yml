@@ -46,6 +46,14 @@ jobs:
         env:
           BENCH_ROWS: "20000"
         run: node scripts/bench-200k.mjs
+      - name: Install Chrome for real UI E2E (ubuntu only)
+        if: matrix.os == 'ubuntu-latest'
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
       - name: Real Chromium UI E2E smoke (ubuntu only)
         if: matrix.os == 'ubuntu-latest'
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: node scripts/ui-e2e-smoke.mjs
