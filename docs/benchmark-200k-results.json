@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-29T11:41:13.044Z",
+  "nodeVersion": "v22.23.2",
+  "platform": "win32 x64",
+  "totalRows": 200000,
+  "removedRowsSimulated": 16000,
+  "stages": {
+    "walIngest": {
+      "ms": 6426.55,
+      "rowsPerSec": 31121,
+      "rssDeltaMiB": 203.4
+    },
+    "deleteMarkers": {
+      "ms": 102.85,
+      "count": 16000
+    },
+    "computeSummary": {
+      "ms": 55.56
+    },
+    "restorePreview8PercentMissing": {
+      "ms": 222.99,
+      "candidates": 16000,
+      "funnelLayers": 6
+    },
+    "crossSourceAlignment": {
+      "ms": 135.87
+    },
+    "perAgentReport": {
+      "ms": 47.06,
+      "agents": 3
+    },
+    "gapDetection": {
+      "ms": 108.25,
+      "buckets": 195
+    },
+    "compactSnapshot": {
+      "ms": 1002.75,
+      "snapshotMiB": 161.6,
+      "sha256Recorded": true
+    },
+    "coldReloadSnapshot": {
+      "ms": 1516.24,
+      "entriesLoaded": 200000,
+      "snapshotHashOk": true,
+      "reloadPeakRssMiB": -31
+    },
+    "streamingExportMonthly": {
+      "ms": 1862.28,
+      "monthFiles": 1,
+      "exportedRowsSum": 200000,
+      "csvMiB": 36.7,
+      "jsonlMiB": 130.1
+    }
+  },
+  "rss": {
+    "afterIngest": {
+      "currentMiB": 251.9,
+      "sampledPeakProcessMiB": 251.9
+    },
+    "afterReload": {
+      "currentMiB": 406.3,
+      "sampledPeakProcessMiB": 406.3
+    },
+    "afterExport": {
+      "currentMiB": 445.4,
+      "sampledPeakProcessMiB": 445.4
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "_comment": "DRAFT ONLY. Field names and schema MUST be verified against the current magpie-community plugin registry repository before submitting. This file is not auto-submitted anywhere.",
+  "name": "magpie-usage-guard",
+  "title": "Usage Guard (用量守护)",
+  "version": "0.2.0",
+  "description": "Independent SHA-256 WAL archive of Magpie usage (session/gateway/reported) outside agent/plugin directories, with guarded, audited restore after agent uninstall or session deletion.",
+  "repository": "https://github.com/48ytw4q7zg-sudo/magpie-usage-guard",
+  "homepage": "https://github.com/48ytw4q7zg-sudo/magpie-usage-guard",
+  "bugs": "https://github.com/48ytw4q7zg-sudo/magpie-usage-guard/issues",
+  "license": "MIT",
+  "licenseFile": "LICENSE",
+  "topics": ["magpie-plugin", "magpie", "usage-tracking", "backup", "claude-code", "claude-desktop"],
+  "install": {
+    "localPath": "magpie plugin add --yes <extracted-directory>",
+    "note": "Local directory install verified. Check target registry's packaging convention (npm tarball vs github source) before filling registry-specific source fields."
+  },
+  "permissions": [],
+  "network": {
+    "loopbackOnly": true,
+    "externalHosts": []
+  },
+  "dependencies": {}
+}

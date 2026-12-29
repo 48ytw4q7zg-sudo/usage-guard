@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="service-token" content="__SERVICE_TOKEN__" />
+    <title>用量守护 · Usage Guard</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="wrap" id="mainWrap">
+      <header class="topbar">
+        <div class="title-block">
+          <h1><span id="txtTitle">用量守护</span> <span class="tag">Usage Guard v0.2</span></h1>
+          <p class="sub" id="txtSub">独立外部账本抄录 · SHA-256 防篡改 WAL · 五层判重与金额熔断 · 卸载/删除 Agent 不丢用量</p>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnLang" aria-label="Switch language / 切换语言">EN</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRefresh" data-i18n="refresh">刷新状态</button>
+        </div>
+      </header>
+
+      <!-- #73 Top safety guardrail bar (always visible) -->
+      <section class="guardrail-bar" aria-label="安全护栏状态" id="guardrailBar">
+        <div class="gr-item">
+          <span class="gr-dot" id="grDotAutoRestore"></span>
+          <span id="grLabelAutoRestore" data-i18n="grAutoRestore">自动补回：关闭</span>
+        </div>
+        <div class="gr-item" id="grArchiveItem">
+          <span class="gr-dot ok"></span>
+          <span id="grLabelArchive" data-i18n="grArchiveIndependent">外部归档隔离正常</span>
+        </div>
+        <div class="gr-item">
+          <span id="grLabelLastSync">最近全量核对：—</span>
+        </div>
+        <div class="gr-item">
+          <span id="grLabelConn">状态机：—</span>
+        </div>
+        <div class="gr-actions">
+          <button type="button" class="btn btn-warn btn-xs" id="btnUnfreeze" data-i18n="unfreeze" hidden>解除冻结</button>
+        </div>
+      </section>
+
+      <!-- High-visibility risk banners (#78, #64, #38) -->
+      <div id="riskBanners" class="risk-stack" role="region" aria-live="polite"></div>
+
+      <section id="baselineBanner" class="banner" hidden>
+        <div class="banner-row">
+          <strong id="bannerTitle">正在建立全量基线…</strong>
+          <span id="bannerMeta" class="muted"></span>
+        </div>
+        <progress id="bannerBar" max="100" value="20"></progress>
+        <p id="bannerDesc" class="banner-desc"></p>
+      </section>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- KPIs -->
+      <section class="kpis" aria-label="关键指标">
+        <div class="card kpi">
+          <div class="kpi-label" data-i18n="kArchived">归档保全总调用</div>
+          <div class="kpi-val" id="kpiArchived">—</div>
+          <div class="kpi-foot" id="kpiArchivedFoot">独立于 Agent 与插件目录</div>
+        </div>
+        <div class="card kpi">
+          <div class="kpi-label" data-i18n="kInMagpie">当前 Magpie 账本活跃</div>
+          <div class="kpi-val" id="kpiInMagpie">—</div>
+          <div class="kpi-foot" id="kpiInMagpieFoot">—</div>
+        </div>
+        <div class="card kpi accent-green">
+          <div class="kpi-label" data-i18n="kSavedSafe">已从 Magpie 消失 · 归档保全</div>
+          <div class="kpi-val" id="kpiRemoved">—</div>
+          <div class="kpi-foot" id="kpiRemovedFoot">永不物理删除归档</div>
+        </div>
+        <div class="card kpi accent-blue">
+          <div class="kpi-label" data-i18n="kRestored">已补回进 Magpie</div>
+          <div class="kpi-val" id="kpiRestored">—</div>
+          <div class="kpi-foot" id="kpiRestoredFoot">以 reported 来源计入</div>
+        </div>
+      </section>
+
+      <!-- #77 Trend comparison cards (7 / 30 days) -->
+      <section class="grid2">
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="trendTitle">近 7 / 30 天归档与消失趋势</h2>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnTrendToggle" data-i18n="last7">近 7 天</button>
+          </div>
+          <div class="trend-stats" id="trendSummary"></div>
+          <div class="spark-bars" id="trendBars" aria-label="每日归档与消失柱状图"></div>
+          <p class="muted small" id="trendNote"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="dualTitle">双口径对账视图（纯原生 vs 含补回）</h2>
+            <span class="muted small" id="lastFullText"></span>
+          </div>
+          <div class="kv-table" id="dualSummary"></div>
+          <div class="kv-line">
+            <span data-i18n="archiveDirLabel">本地外部归档目录</span>
+            <code id="archiveDirText" class="break-all">—</code>
+          </div>
+          <div class="row-btns">
+            <button type="button" class="btn btn-ghost btn-xs" id="btnCopyCmd" data-i18n="copyCmd">复制排障命令</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnOpenStatusJson" data-i18n="viewJson">查看完整状态 JSON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Origin table -->
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="originTitle">按来源分类的归档健康</h2>
+          <span class="muted small" id="integrityText"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="colOrigin">来源</th>
+                <th class="num" data-i18n="colCount">归档条数</th>
+                <th class="num" data-i18n="colCost">费用 (USD)</th>
+                <th class="num" data-i18n="colTokens">Token 总量</th>
+                <th class="num" data-i18n="colRemoved">已消失保全</th>
+                <th class="num" data-i18n="colRestored">已补回</th>
+              </tr>
+            </thead>
+            <tbody id="originTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Restore panel: funnel + policy + execution -->
+      <section class="card restore-card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="restoreTitle">安全补回工作台（先预览 → 漏斗核对 → 确认执行）</h2>
+            <p class="muted small" data-i18n="restoreWarning">补回记录通过 Magpie 官方上报接口写入，来源归为 reported，按 rid 永久幂等；Magpie 无公开删除 API（插件提供本地逻辑回滚标记）。</p>
+          </div>
+          <span class="pill" id="indexReadyPill">—</span>
+        </div>
+
+        <div class="settings-row compact-grid">
+          <label>
+            <span data-i18n="scopeLabel">补回范围</span>
+            <select id="selScope">
+              <option value="session">session（仅直连会话丢失）</option>
+              <option value="session+reported">session + reported</option>
+              <option value="all">all（全部来源，严格判重）</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="dateFromLabel">起始日期（可选）</span>
+            <input type="date" id="inpDateFrom" />
+          </label>
+          <label>
+            <span data-i18n="dateToLabel">截止日期（可选）</span>
+            <input type="date" id="inpDateTo" />
+          </label>
+          <label>
+            <span data-i18n="modelFilterLabel">模型白名单（逗号分隔，可选）</span>
+            <input type="text" id="inpModels" placeholder="claude-opus-5-6" />
+          </label>
+          <label>
+            <span data-i18n="limitLabel">单次补回上限</span>
+            <select id="selLimit">
+              <option value="1000">1,000 条（稳妥）</option>
+              <option value="5000">5,000 条</option>
+              <option value="50000" selected>50,000 条</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row-btns">
+          <button type="button" class="btn btn-primary" id="btnPreview" data-i18n="btnPreview">预览可补回记录与漏斗</button>
+          <button type="button" class="btn btn-danger" id="btnOpenConfirm" disabled data-i18n="btnConfirmRestore">确认补回…</button>
+          <span class="muted small" id="previewMeta"></span>
+        </div>
+
+        <div id="jobProgressWrap" class="job-progress" hidden>
+          <div class="banner-row">
+            <strong data-i18n="jobRunning">正在分批上报补回…</strong>
+            <span id="jobProgressText"></span>
+          </div>
+          <progress id="jobProgressBar" max="100" value="0"></progress>
+        </div>
+
+        <!-- #74 Funnel visualization -->
+        <div id="funnelWrap" class="funnel-wrap" hidden>
+          <h3 data-i18n="funnelTitle">五层判重漏斗（每层被剔除条数与金额）</h3>
+          <div id="funnelBars" class="funnel-bars"></div>
+          <div id="funnelExtra" class="funnel-extra"></div>
+        </div>
+
+        <div id="lastReportBox" class="report-box" hidden></div>
+      </section>
+
+      <!-- Settings + mirror + token security -->
+      <section class="grid2">
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="settingsTitle">护栏与同步设置</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveSettings" data-i18n="saveSettings">保存设置</button>
+          </div>
+          <div class="settings-list">
+            <label class="check-row">
+              <input type="checkbox" id="chkAutoRestore" />
+              <span data-i18n="setAutoRestore">开启自动补回（默认关；冻结或位置不安全时强制禁用）</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="chkUseSSE" />
+              <span data-i18n="setUseSSE">使用 SSE 实时唤醒（连续失败自动降级稳定轮询）</span>
+            </label>
+            <label class="field-row">
+              <span data-i18n="setFingerprint">指纹判重策略（review = 疑似重复单独待审）</span>
+              <select id="selFpPolicy">
+                <option value="strict">strict（严格跳过）</option>
+                <option value="review">review（待审池，绝不自动补）</option>
+                <option value="off">off（关闭纯指纹跳过）</option>
+              </select>
+            </label>
+            <div class="triple-grid">
+              <label>
+                <span>session 冷却(秒)</span>
+                <input type="number" min="0" id="inpDelaySession" />
+              </label>
+              <label>
+                <span>gateway 冷却(秒)</span>
+                <input type="number" min="0" id="inpDelayGateway" />
+              </label>
+              <label>
+                <span>reported 冷却(秒)</span>
+                <input type="number" min="0" id="inpDelayReported" />
+              </label>
+            </div>
+            <div class="pair-grid">
+              <label>
+                <span data-i18n="setBreaker">金额熔断阈值 (USD)</span>
+                <input type="number" min="0" step="1" id="inpBreaker" />
+              </label>
+              <label>
+                <span data-i18n="setPollSec">轮询间隔 (秒)</span>
+                <input type="number" min="3" id="inpPollSec" />
+              </label>
+            </div>
+            <label class="field-col">
+              <span data-i18n="setMirrors">次级归档镜像目录（每行一个绝对路径，如另一块盘 / NAS）</span>
+              <textarea id="inpMirrors" rows="2" placeholder="D:\MagpieArchiveMirror"></textarea>
+            </label>
+            <div class="row-btns">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnMirrorNow" data-i18n="btnMirrorNow">立即同步到镜像目录</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="secObsTitle">可观测性、安全与自修复</h2>
+            <span class="muted small" id="metricsAtText"></span>
+          </div>
+          <div class="kv-table" id="metricsKv"></div>
+          <div class="row-btns wrap-btns">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnFullSync" data-i18n="btnFullSync">立即全量对账</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnSyncNow" data-i18n="btnSyncNow">增量拉取一次</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRotateToken" data-i18n="btnRotateToken">轮换本机访问令牌</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCopyMetrics" data-i18n="btnCopyMetrics">复制 /metrics 指标</button>
+          </div>
+          <h3 data-i18n="recentLogsTitle">最近结构化运行日志（已脱敏）</h3>
+          <div class="log-box" id="logsBox"></div>
+        </div>
+      </section>
+
+      <!-- Records browser with filter/search/cooldown/detail drawer -->
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="recordsTitle">归档记录检索与审计</h2>
+          <span class="muted small" id="recordsCountText"></span>
+        </div>
+        <div class="records-toolbar">
+          <div class="filter-pills" role="tablist" aria-label="记录状态筛选" id="filterPills">
+            <button type="button" role="tab" class="chip active" data-filter="all" data-i18n="fAll">全部</button>
+            <button type="button" role="tab" class="chip" data-filter="removed" data-i18n="fRemoved">已从 Magpie 消失</button>
+            <button type="button" role="tab" class="chip" data-filter="session" data-i18n="fSession">直连 session</button>
+            <button type="button" role="tab" class="chip" data-filter="restored" data-i18n="fRestored">已补回</button>
+            <button type="button" role="tab" class="chip" data-filter="cooling" data-i18n="fCooling">冷却中</button>
+            <button type="button" role="tab" class="chip" data-filter="reverted" data-i18n="fReverted">已本地撤销标记</button>
+            <button type="button" role="tab" class="chip" data-filter="active" data-i18n="fActive">仍在 Magpie</button>
+          </div>
+          <div class="search-box">
+            <input type="search" id="inpSearch" data-i18n-ph="searchPh" placeholder="搜索 request_id / rid / 模型 / 日期" aria-label="搜索记录" />
+            <button type="button" class="btn btn-ghost btn-sm" id="btnSearch" data-i18n="searchBtn">搜索</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th data-i18n="rTime">时间</th>
+                <th data-i18n="rModel">模型 / 来源</th>
+                <th class="num">In / Out</th>
+                <th class="num">USD</th>
+                <th data-i18n="rState">状态</th>
+                <th data-i18n="rAction">操作</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Export, Audit Bundles & Reconcile Matrix -->
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="auditTitle">导出、对账凭证包与卸载保护</h2>
+          <span class="muted small" data-i18n="auditSub">ZIP 内均附 SHA256SUMS.txt 校验清单</span>
+        </div>
+        <div class="row-btns wrap-btns">
+          <button type="button" class="btn btn-primary btn-sm" id="btnExportMonthly" data-i18n="expMonthly">导出全量按月 CSV/JSONL</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnExportDaily" data-i18n="expDaily">按日粒度导出</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnExportRedact" data-i18n="expRedact">脱敏导出（隐藏会话ID）</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnExportNative" data-i18n="expNative">纯原生口径导出</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCompressCold" data-i18n="expCold">压缩 90 天前冷导出 (.gz)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnListExports" data-i18n="expRefreshList">刷新导出文件与校验</button>
+        </div>
+        <div class="table-wrap" id="exportsWrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="eFile">文件名</th>
+                <th class="num" data-i18n="eSize">大小</th>
+                <th data-i18n="eMtime">更新时间</th>
+                <th data-i18n="eVerified">哈希校验</th>
+                <th data-i18n="eDl">下载</th>
+              </tr>
+            </thead>
+            <tbody id="exportsTbody"></tbody>
+          </table>
+        </div>
+
+        <hr class="sep" />
+
+        <div class="bundle-grid">
+          <div class="bundle-box">
+            <h3 data-i18n="bAuditTitle">对账凭证包（本月）</h3>
+            <p class="muted small" data-i18n="bAuditDesc">含当月归档切片 JSONL、manifest、summary、不变量快照、补回回执与 SHA256SUMS。</p>
+            <button type="button" class="btn btn-primary btn-sm" data-bundle="audit" data-i18n="bGenAudit">生成本月凭证包</button>
+          </div>
+          <div class="bundle-box accent">
+            <h3 data-i18n="bPreTitle">卸载 Agent 前预快照闸门</h3>
+            <p class="muted small" data-i18n="bPreDesc">卸载 Claude / Codex 等 Agent 前先下载：完整快照 + WAL + manifest + 状态 + 恢复说明打包为 ZIP。</p>
+            <button type="button" class="btn btn-warn btn-sm" data-bundle="pre-uninstall" data-i18n="bGenPre">生成卸载前保护包</button>
+          </div>
+          <div class="bundle-box">
+            <h3 data-i18n="bDiagTitle">一键脱敏诊断包（提 Issue）</h3>
+            <p class="muted small" data-i18n="bDiagDesc">自动抹除 Token、密钥与用户路径，仅含配置、状态、完整性与近期日志。</p>
+            <button type="button" class="btn btn-ghost btn-sm" data-bundle="diagnostic" data-i18n="bGenDiag">生成诊断包</button>
+          </div>
+        </div>
+        <div id="bundleResult" class="bundle-result" hidden></div>
+
+        <hr class="sep" />
+
+        <div class="card-head">
+          <h3 data-i18n="reconcileTitle">跨源对齐矩阵 / Agent 四元组 / 空洞检测</h3>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnReconcile" data-i18n="btnReconcile">计算对账矩阵</button>
+        </div>
+        <div id="reconcileBox" class="reconcile-box"></div>
+      </section>
+
+      <footer class="foot">
+        <span data-i18n="footerText">Usage Guard · 仅监听 127.0.0.1 · 零外部依赖 · 权限申请 magpie.permissions: []</span>
+      </footer>
+    </main>
+
+    <!-- #75 Single record detail drawer -->
+    <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+    <aside class="drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+      <div class="drawer-head">
+        <h2 id="drawerTitle">记录详情</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseDrawer" aria-label="Close detail drawer (Esc)">✕</button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+
+    <!-- High-contrast irreversible confirmation modal (#78) -->
+    <div class="modal-backdrop" id="confirmBackdrop" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+        <h2 id="confirmTitle" data-i18n="cModalTitle">确认执行补回（写入 Magpie）</h2>
+        <p id="confirmDesc" class="warn-text" data-i18n="cModalWarn">
+          不可逆提醒：上报进 Magpie 的 reported 行没有公开删除接口。请确认漏斗判重结果与金额无误。
+        </p>
+        <div id="confirmSummary" class="kv-table"></div>
+        <div id="confirmCodeRow" class="confirm-code-box" hidden>
+          <label for="inpConfirmCode" class="breaker-label" data-i18n="cBreakerLabel">触发金额熔断！请输入确认码（上方显示的数字）：</label>
+          <input type="text" id="inpConfirmCode" inputmode="numeric" autocomplete="off" placeholder="输入确认码" />
+        </div>
+        <div class="modal-btns">
+          <button type="button" class="btn btn-ghost" id="btnCancelModal" data-i18n="cancel">取消</button>
+          <button type="button" class="btn btn-danger" id="btnDoRestore" data-i18n="executeNow">我已核对，执行补回</button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

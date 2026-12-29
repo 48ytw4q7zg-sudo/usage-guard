@@ -1,0 +1,9 @@
+{
+  "accepted": 2,
+  "skipped": 1,
+  "records": [
+    { "index": 0, "rid": "ug-golden-a", "status": "accepted" },
+    { "index": 1, "rid": "ug-golden-b", "status": "accepted" },
+    { "index": 2, "rid": "ug-golden-c", "status": "skipped" }
+  ]
+}

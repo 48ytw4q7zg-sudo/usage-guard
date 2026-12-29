@@ -1,0 +1,26 @@
+node_modules/
+coverage/
+dist/
+.cache/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Never commit runtime ledgers, locks, tokens, journals or snapshots
+service-token.json
+*.ndjson
+*.zip
+.usage-guard.lock
+journal.ndjson
+snapshot-*.ndjson
+state.json
+summary.json
+guard-settings.json
+heartbeat.json
+restore-batches/
+quarantine/
+audit/
+logs/
+meta/
+exports/

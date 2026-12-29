@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Scanner self-test
+        run: node scripts/secret-scan.mjs --self-test
+      - name: Scan repository for secrets & runtime artifacts
+        run: node scripts/secret-scan.mjs
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Node 22 tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test --test-timeout=120000 test/usage-guard.test.mjs test/guard-v2.test.mjs test/property.test.mjs
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Bun tests
+        run: bun test --timeout 120000 test/
+      - name: 20k-row benchmark smoke (validates bench pipeline in CI)
+        env:
+          BENCH_ROWS: "20000"
+        run: node scripts/bench-200k.mjs
+      - name: Real Chromium UI E2E smoke (ubuntu only)
+        if: matrix.os == 'ubuntu-latest'
+        run: node scripts/ui-e2e-smoke.mjs
