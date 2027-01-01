@@ -99,17 +99,19 @@ test("v2 #4: snapshot SHA-256 manifest verification and legacy flat snapshot com
   assert.equal(okStore.integrity.snapshotHashOk, true);
   await okStore.close();
 
-  // Corrupt one byte in snapshot -> snapshotHashOk=false, warning recorded
+  // Corrupt one byte in an authoritative snapshot -> fail closed, never load partial rows.
   const snapPath = join(dir, manifest.snapshotFile);
   const raw = await readFile(snapPath, "utf8");
   await writeFile(snapPath, raw.replace('"cost":1', '"cost":9'), "utf8");
   const badStore = new ArchiveStore(dir);
-  await badStore.init();
+  await assert.rejects(
+    () => badStore.init(),
+    /Snapshot SHA-256 mismatch.*refusing unsafe recovery/,
+  );
   assert.equal(badStore.integrity.snapshotHashOk, false);
   assert.ok(badStore.integrity.warnings.length >= 1);
-  await badStore.close();
 
-  // Legacy flat snapshot line ({id, row, ...} without entry wrapper) also supported
+  // Legacy flat snapshot line ({id, row, ...}) remains readable when its legacy manifest has no digest.
   await writeFile(snapPath, JSON.stringify({ id: "legacy_flat", row: { id: "legacy_flat", t: "2026-12-24T10:00:00Z", model: "m", cost: 0.5 } }) + "\n");
   await writeFile(join(dir, "manifest.json"), JSON.stringify({ snapshotFile: manifest.snapshotFile, nextRev: 100 }));
   const legStore = new ArchiveStore(dir);
