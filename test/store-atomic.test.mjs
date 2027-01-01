@@ -376,7 +376,7 @@ test("recovery is idempotent when the old WAL remains after the manifest has swi
 test("large snapshot recovery streams past multiple compaction batches without losing rows", async () => {
   await withTempDir(async (root) => {
     const archiveDir = join(root, "archive");
-    const rows = Array.from({ length: 12_500 }, (_, index) => ({
+    const rows = Array.from({ length: 100_000 }, (_, index) => ({
       id: `large-recovery-${index}`,
       seq: index + 1,
       t: `2027-01-${String((index % 28) + 1).padStart(2, "0")}T12:00:00.000Z`,
@@ -401,7 +401,7 @@ test("large snapshot recovery streams past multiple compaction batches without l
     await recovered.init();
     assert.equal(recovered.entries.size, rows.length);
     assert.equal(recovered.getEntry("large-recovery-0").row.seq, 1);
-    assert.equal(recovered.getEntry("large-recovery-12499").row.seq, 12_500);
+    assert.equal(recovered.getEntry("large-recovery-99999").row.seq, 100_000);
     assert.equal(recovered.getEntry("large-recovery-1").revertedInArchive, true);
     assert.equal(recovered.integrity.snapshotHashOk, true);
     await recovered.close();
