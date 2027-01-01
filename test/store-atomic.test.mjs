@@ -313,3 +313,97 @@ test("archive query index streams recent entries and updates only touched ids", 
     await reopened.close();
   });
 });
+
+
+test("recovery ignores an orphan snapshot created before the manifest switch", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const original = new ArchiveStore(archiveDir);
+    await original.init();
+    await original.applyFeed({ rows: [
+      { id: "manifest-authoritative", seq: 1, t: "2027-01-01T00:00:00.000Z", model: "fixture" },
+    ] });
+    await original.compact();
+    await original.close();
+
+    const manifest = JSON.parse(await readFile(join(archiveDir, "manifest.json"), "utf8"));
+    const orphan = join(archiveDir, "snapshot-999-9999999999999.ndjson");
+    await writeFile(orphan, JSON.stringify({
+      schemaVersion: 2,
+      entry: { id: "orphan-uncommitted", row: { id: "orphan-uncommitted", t: "2027-01-02T00:00:00.000Z" } },
+    }) + "\n", "utf8");
+
+    const recovered = new ArchiveStore(archiveDir);
+    await recovered.init();
+    assert.equal(recovered.integrity.snapshotHashOk, true);
+    assert.equal(recovered.entries.size, manifest.entries);
+    assert.ok(recovered.getEntry("manifest-authoritative"));
+    assert.equal(recovered.getEntry("orphan-uncommitted"), null,
+      "a renamed snapshot not referenced by the manifest must never become authoritative");
+    await recovered.close();
+  });
+});
+
+test("recovery is idempotent when the old WAL remains after the manifest has switched", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const original = new ArchiveStore(archiveDir);
+    await original.init();
+    await original.applyFeed({ rows: [
+      { id: "boundary-row", seq: 7, t: "2027-01-01T00:00:00.000Z", model: "fixture", cost: 2 },
+    ] });
+    await original.markRestored([{ id: "boundary-row", rid: "ug-boundary" }], { batchId: "boundary-batch" });
+    await original.markReverted(["boundary-row"], true);
+    const preCompactionJournal = await readFile(join(archiveDir, "journal.ndjson"), "utf8");
+
+    await original.compact();
+    await original.close();
+
+    // Simulate power loss after the new manifest is durable but before WAL rotation.
+    await writeFile(join(archiveDir, "journal.ndjson"), preCompactionJournal, "utf8");
+    const recovered = new ArchiveStore(archiveDir);
+    await recovered.init();
+    assert.equal(recovered.entries.size, 1);
+    const entry = recovered.getEntry("boundary-row");
+    assert.equal(entry.restoredRid, "ug-boundary");
+    assert.equal(entry.restoredBatchId, "boundary-batch");
+    assert.equal(entry.revertedInArchive, true);
+    assert.equal(entry.row.cost, 2);
+    await recovered.close();
+  });
+});
+
+test("large snapshot recovery streams past multiple compaction batches without losing rows", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const rows = Array.from({ length: 12_500 }, (_, index) => ({
+      id: `large-recovery-${index}`,
+      seq: index + 1,
+      t: `2027-01-${String((index % 28) + 1).padStart(2, "0")}T12:00:00.000Z`,
+      origin: "session",
+      model: "fixture-large",
+      cost: index / 100,
+      in: index,
+      out: index * 2,
+    }));
+    const store = new ArchiveStore(archiveDir);
+    await store.init();
+    await store.applyFeed({ rows });
+    // Replaying the same feed version must not create duplicate archive entries.
+    const replay = await store.applyFeed({ rows });
+    assert.equal(replay.upserted, 0);
+    assert.equal(store.entries.size, rows.length);
+    await store.markReverted(["large-recovery-1", "large-recovery-1"], true);
+    await store.compact();
+    await store.close();
+
+    const recovered = new ArchiveStore(archiveDir);
+    await recovered.init();
+    assert.equal(recovered.entries.size, rows.length);
+    assert.equal(recovered.getEntry("large-recovery-0").row.seq, 1);
+    assert.equal(recovered.getEntry("large-recovery-12499").row.seq, 12_500);
+    assert.equal(recovered.getEntry("large-recovery-1").revertedInArchive, true);
+    assert.equal(recovered.integrity.snapshotHashOk, true);
+    await recovered.close();
+  });
+});
