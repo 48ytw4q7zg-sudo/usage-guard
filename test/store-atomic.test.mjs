@@ -153,6 +153,12 @@ test("archive refuses missing, malformed, and path-escaping manifests during rec
       /Invalid JSON in manifest[.]json/,
     );
 
+    await writeFile(manifestPath, "null", "utf8");
+    await assert.rejects(
+      () => new ArchiveStore(archiveDir).init(),
+      /manifest must be a JSON object/,
+    );
+
     const parsedManifest = JSON.parse(validManifest);
     parsedManifest.snapshotFile = "../../outside.ndjson";
     await writeFile(manifestPath, JSON.stringify(parsedManifest), "utf8");
@@ -165,6 +171,35 @@ test("archive refuses missing, malformed, and path-escaping manifests during rec
     await assert.rejects(
       () => new ArchiveStore(archiveDir).init(),
       /snapshots exist but archive manifest is missing/,
+    );
+  });
+});
+
+test("archive refuses unreadable and hash-mismatched snapshots", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const original = new ArchiveStore(archiveDir);
+    await original.init();
+    await original.applyFeed({ rows: [
+      { id: "snapshot-integrity", seq: 1, t: "2027-01-01T00:00:00.000Z", model: "fixture" },
+    ] });
+    await original.compact();
+    await original.close();
+
+    const manifest = JSON.parse(await readFile(join(archiveDir, "manifest.json"), "utf8"));
+    const snapshotPath = join(archiveDir, manifest.snapshotFile);
+    const snapshot = await readFile(snapshotPath);
+
+    await unlink(snapshotPath);
+    await assert.rejects(
+      () => new ArchiveStore(archiveDir).init(),
+      /Snapshot unreadable.*refusing unsafe recovery/,
+    );
+
+    await writeFile(snapshotPath, Buffer.concat([snapshot, Buffer.from("tampered\\n")]));
+    await assert.rejects(
+      () => new ArchiveStore(archiveDir).init(),
+      /Snapshot SHA-256 mismatch.*refusing unsafe recovery/,
     );
   });
 });
