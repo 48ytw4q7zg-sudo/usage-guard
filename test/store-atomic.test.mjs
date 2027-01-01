@@ -480,3 +480,54 @@ test("feed replay cannot replace a newer archive row with explicit seq=0 or an i
     await recovered.close();
   });
 });
+
+
+test("first startup accepts a genuinely empty archive with no manifest or snapshot", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    await (await import("node:fs/promises")).mkdir(archiveDir, { recursive: true });
+    await writeFile(join(archiveDir, "operator-note.txt"), "non-authoritative file", "utf8");
+
+    const store = new ArchiveStore(archiveDir);
+    await store.init();
+    assert.equal(store.entries.size, 0);
+    assert.equal(store.integrity.snapshotHashOk, null);
+    await store.applyFeed({ rows: [{
+      id: "first-run-row",
+      seq: 1,
+      t: "2027-01-01T00:00:00.000Z",
+      model: "fresh-archive",
+    }] });
+    assert.ok(store.getEntry("first-run-row"));
+    await store.close();
+  });
+});
+
+test("manifest SHA-256 accepts uppercase hexadecimal digests", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const original = new ArchiveStore(archiveDir);
+    await original.init();
+    await original.applyFeed({ rows: [{
+      id: "uppercase-manifest-digest",
+      seq: 1,
+      t: "2027-01-01T00:00:00.000Z",
+      model: "fixture",
+    }] });
+    await original.compact();
+    await original.close();
+
+    const manifestPath = join(archiveDir, "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const expectedDigest = manifest.sha256;
+    manifest.sha256 = manifest.sha256.toUpperCase();
+    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
+
+    const recovered = new ArchiveStore(archiveDir);
+    await recovered.init();
+    assert.equal(recovered.integrity.snapshotHashOk, true);
+    assert.equal(recovered.getEntry("uppercase-manifest-digest").row.model, "fixture");
+    assert.equal((await readFile(manifestPath, "utf8")).includes(expectedDigest.toUpperCase()), true);
+    await recovered.close();
+  });
+});
