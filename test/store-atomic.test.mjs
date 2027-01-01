@@ -315,6 +315,32 @@ test("archive query index streams recent entries and updates only touched ids", 
 });
 
 
+test("restore and revert markers stage only touched entries and preserve the backing Map", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const store = new ArchiveStore(archiveDir);
+    await store.init();
+    await store.applyFeed({ rows: [
+      { id: "marker-touched", seq: 1, t: "2027-01-01T00:00:00.000Z", model: "fixture" },
+      { id: "marker-untouched", seq: 2, t: "2027-01-01T00:01:00.000Z", model: "fixture" },
+    ] });
+
+    const backingMap = store.entries;
+    const untouched = store.getEntry("marker-untouched");
+    await store.markRestored([{ id: "marker-touched", rid: "restored-1" }], { batchId: "batch-1" });
+    assert.strictEqual(store.entries, backingMap, "restore markers must not replace the archive Map");
+    assert.strictEqual(store.getEntry("marker-untouched"), untouched,
+      "untouched entries must retain object identity");
+    assert.equal(store.getEntry("marker-touched").restoredRid, "restored-1");
+
+    await store.markReverted(["marker-touched"], true);
+    assert.strictEqual(store.entries, backingMap, "revert markers must not replace the archive Map");
+    assert.strictEqual(store.getEntry("marker-untouched"), untouched);
+    assert.equal(store.getEntry("marker-touched").revertedInArchive, true);
+    await store.close();
+  });
+});
+
 test("recovery ignores an orphan snapshot created before the manifest switch", async () => {
   await withTempDir(async (root) => {
     const archiveDir = join(root, "archive");
