@@ -132,3 +132,42 @@ test("partial WAL writes and ENOSPC do not publish uncommitted feed or restore s
     await finalStore.close();
   });
 });
+
+
+test("archive query index streams recent entries and updates only touched ids", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const store = new ArchiveStore(archiveDir);
+    await store.init();
+    const mapIdentity = store.entries;
+
+    await store.applyFeed({ rows: [
+      { id: "older", seq: 1, t: "2026-10-02T12:00:00.000Z", model: "fixture" },
+      { id: "newer", seq: 1, t: "2026-12-02T12:00:00.000Z", model: "fixture" },
+      { id: "middle", seq: 1, t: "2026-11-02T12:00:00.000Z", model: "fixture" },
+    ] });
+    assert.strictEqual(store.entries, mapIdentity, "a delta feed must not clone the full archive Map");
+    assert.deepEqual(
+      [...store.iterateEntriesRecent()].map((entry) => entry.id),
+      ["newer", "middle", "older"],
+    );
+
+    await store.applyFeed({ rows: [
+      { id: "older", seq: 2, t: "2027-01-02T12:00:00.000Z", model: "fixture" },
+    ] });
+    assert.deepEqual(
+      [...store.iterateEntriesRecent()].map((entry) => entry.id),
+      ["older", "newer", "middle"],
+    );
+    await store.close();
+
+    const reopened = new ArchiveStore(archiveDir);
+    await reopened.init();
+    assert.deepEqual(
+      [...reopened.iterateEntriesRecent()].map((entry) => entry.id),
+      ["older", "newer", "middle"],
+      "the month index is reconstructed from the durable snapshot and journal",
+    );
+    await reopened.close();
+  });
+});
