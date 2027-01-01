@@ -249,3 +249,34 @@ test("partial WAL writes and ENOSPC do not publish uncommitted feed or restore s
     await finalStore.close();
   });
 });
+
+test("CSV export neutralizes formula-like text cells without changing numeric values", async () => {
+  await withTempDir(async (root) => {
+    const store = new ArchiveStore(join(root, "archive"));
+    await store.init();
+    await store.applyFeed({ rows: [{
+      id: "csv-formula-fixture",
+      seq: 1,
+      t: "2026-12-31T10:00:00Z",
+      origin: "session",
+      agent: "=1+1",
+      provider: " +SUM(1,1)",
+      model: "\t=HYPERLINK(\"https://example.invalid\")",
+      req: "@SUM(1,1)",
+      served: "normal",
+      cost: -0.25,
+      in: 10,
+      out: 20,
+    }] });
+
+    const exported = await store.exportReadable();
+    const csv = await readFile(exported.files[0].csv, "utf8");
+    assert.ok(csv.includes("'=1+1"), "formula-like text should be prefixed as literal text");
+    assert.ok(csv.includes("\"' +SUM(1,1)\""), "quoted formula-like text should remain quoted and literal");
+    assert.ok(csv.includes("'\\t=HYPERLINK("), "a leading tab must not be passed through as an executable prefix");
+    assert.ok(csv.includes("'@SUM(1,1)"), "at-sign formula prefixes should be neutralized");
+    assert.ok(csv.includes(",-0.25,"), "numeric negative values must remain numeric");
+
+    await store.close();
+  });
+});
