@@ -272,7 +272,7 @@ test("CSV export neutralizes formula-like text cells without changing numeric va
     const exported = await store.exportReadable();
     const csv = await readFile(exported.files[0].csv, "utf8");
     assert.ok(csv.includes("'=1+1"), "formula-like text should be prefixed as literal text");
-    assert.ok(csv.includes("\"' +SUM(1,1)\""), "quoted formula-like text should remain quoted and literal");
+    assert.ok(csv.includes("\"'+SUM(1,1)\""), "quoted formula-like text should be neutralized and remain quoted");
     assert.ok(csv.includes("'=HYPERLINK("), "a leading tab must be removed before a formula prefix is exported");
     assert.ok(csv.includes("'@SUM(1,1)"), "at-sign formula prefixes should be neutralized");
     assert.ok(csv.includes(",-0.25,"), "numeric negative values must remain numeric");
