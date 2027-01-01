@@ -433,3 +433,50 @@ test("large snapshot recovery streams past multiple compaction batches without l
     await recovered.close();
   });
 });
+
+
+
+test("feed replay cannot replace a newer archive row with explicit seq=0 or an invalid sequence", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const store = new ArchiveStore(archiveDir);
+    await store.init();
+    await store.applyFeed({ rows: [{
+      id: "sequence-regression-guard",
+      seq: 9,
+      t: "2027-01-01T09:00:00.000Z",
+      model: "newer-model",
+      cost: 9,
+    }] });
+
+    const zeroSequence = await store.applyFeed({ rows: [{
+      id: "sequence-regression-guard",
+      seq: 0,
+      t: "2026-12-01T09:00:00.000Z",
+      model: "stale-zero-sequence",
+      cost: 0,
+    }] });
+    assert.equal(zeroSequence.upserted, 0);
+    assert.equal(zeroSequence.unchanged, 1);
+    assert.equal(store.getEntry("sequence-regression-guard").seq, 9);
+    assert.equal(store.getEntry("sequence-regression-guard").row.model, "newer-model");
+
+    const invalidSequence = await store.applyFeed({ rows: [{
+      id: "sequence-regression-guard",
+      seq: "not-a-sequence",
+      t: "2026-11-01T09:00:00.000Z",
+      model: "invalid-sequence",
+      cost: 1,
+    }] });
+    assert.equal(invalidSequence.upserted, 0);
+    assert.equal(invalidSequence.unchanged, 1);
+    assert.equal(store.getEntry("sequence-regression-guard").seq, 9);
+    await store.close();
+
+    const recovered = new ArchiveStore(archiveDir);
+    await recovered.init();
+    assert.equal(recovered.getEntry("sequence-regression-guard").seq, 9);
+    assert.equal(recovered.getEntry("sequence-regression-guard").row.model, "newer-model");
+    await recovered.close();
+  });
+});
