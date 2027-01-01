@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { join } from "node:path";
-import { ArchiveStore, writeJSONAtomic } from "../lib/store.mjs";
+import { ArchiveStore, readJSONSafe, readLines, writeJSONAtomic } from "../lib/store.mjs";
 
 async function withTempDir(fn) {
   const root = await mkdtemp(join(os.tmpdir(), "usage-guard-atomic-"));
@@ -13,6 +13,123 @@ async function withTempDir(fn) {
     await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 });
   }
 }
+
+test("readJSONSafe falls back only for a missing optional file", async () => {
+  await withTempDir(async (root) => {
+    const missing = join(root, "missing.json");
+    assert.deepEqual(await readJSONSafe(missing, { firstRun: true }), { firstRun: true });
+
+    const corrupt = join(root, "corrupt.json");
+    await writeFile(corrupt, "{broken", "utf8");
+    await assert.rejects(
+      () => readJSONSafe(corrupt, { shouldNotBeUsed: true }),
+      (error) => error.code === "ERR_INVALID_JSON" && error.path === corrupt,
+    );
+  });
+});
+
+test("readJSONSafe propagates unexpected filesystem errors instead of returning fallback", async () => {
+  await withTempDir(async (root) => {
+    const directory = join(root, "not-a-json-file");
+    await mkdir(directory);
+    await assert.rejects(() => readJSONSafe(directory, { silentlyReset: true }));
+  });
+});
+
+test("readLines treats only ENOENT as an empty optional log", async () => {
+  await withTempDir(async (root) => {
+    const missing = join(root, "missing.ndjson");
+    const seen = [];
+    await readLines(missing, (line) => seen.push(line));
+    assert.deepEqual(seen, []);
+
+    const directory = join(root, "not-a-log-file");
+    await mkdir(directory);
+    await assert.rejects(() => readLines(directory, (line) => seen.push(line)));
+  });
+});
+
+test("readLines can require a file when an absent snapshot is an integrity failure", async () => {
+  await withTempDir(async (root) => {
+    const missing = join(root, "required-snapshot.ndjson");
+    await assert.rejects(
+      () => readLines(missing, () => {}, { missingOk: false }),
+      (error) => error.code === "ENOENT",
+    );
+  });
+});
+
+test("compacted archive refuses a missing snapshot instead of recovering as empty", async () => {
+  await withTempDir(async (root) => {
+    const dir = join(root, "archive");
+    const store = new ArchiveStore(dir);
+    await store.init();
+    await store.applyFeed({ rows: [{
+      id: "recovery-required",
+      seq: 1,
+      t: "2026-12-31T10:00:00Z",
+      origin: "session",
+      model: "fixture-model",
+      cost: 0.5,
+      in: 10,
+      out: 20,
+    }] });
+    await store.compact();
+    const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
+    await store.close();
+    await rm(join(dir, manifest.snapshotFile));
+
+    const recovered = new ArchiveStore(dir);
+    await assert.rejects(
+      () => recovered.init(),
+      (error) => error.code === "ENOENT",
+    );
+  });
+});
+
+test("orphaned compacted snapshot without manifest blocks startup", async () => {
+  await withTempDir(async (root) => {
+    const dir = join(root, "archive");
+    const store = new ArchiveStore(dir);
+    await store.init();
+    await store.applyFeed({ rows: [{
+      id: "orphaned-snapshot",
+      seq: 1,
+      t: "2026-12-31T10:00:00Z",
+      origin: "session",
+      model: "fixture-model",
+      cost: 0.5,
+      in: 10,
+      out: 20,
+    }] });
+    await store.compact();
+    await store.close();
+    await rm(join(dir, "manifest.json"));
+
+    const recovered = new ArchiveStore(dir);
+    await assert.rejects(
+      () => recovered.init(),
+      /snapshot files exist without a valid manifest/,
+    );
+  });
+});
+
+test("manifest snapshot path traversal is rejected before file access", async () => {
+  await withTempDir(async (root) => {
+    const dir = join(root, "archive");
+    await mkdir(dir);
+    await writeFile(join(dir, "manifest.json"), JSON.stringify({
+      version: 2,
+      snapshotFile: "../outside.ndjson",
+      sha256: "0".repeat(64),
+    }));
+    const recovered = new ArchiveStore(dir);
+    await assert.rejects(
+      () => recovered.init(),
+      /invalid snapshot filename/,
+    );
+  });
+});
 
 test("writeJSONAtomic creates UTF-8 JSON and leaves no temp files", async () => {
   await withTempDir(async (root) => {

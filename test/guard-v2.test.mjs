@@ -99,15 +99,18 @@ test("v2 #4: snapshot SHA-256 manifest verification and legacy flat snapshot com
   assert.equal(okStore.integrity.snapshotHashOk, true);
   await okStore.close();
 
-  // Corrupt one byte in snapshot -> snapshotHashOk=false, warning recorded
+  // Corrupt one byte in a required v2 snapshot -> startup stops; it must not
+  // silently load partial rows or create a new baseline from damaged data.
   const snapPath = join(dir, manifest.snapshotFile);
   const raw = await readFile(snapPath, "utf8");
-  await writeFile(snapPath, raw.replace('"cost":1', '"cost":9'), "utf8");
+  const corrupted = raw.replace('"cost":1', '"cost":9');
+  await writeFile(snapPath, corrupted, "utf8");
   const badStore = new ArchiveStore(dir);
-  await badStore.init();
-  assert.equal(badStore.integrity.snapshotHashOk, false);
-  assert.ok(badStore.integrity.warnings.length >= 1);
-  await badStore.close();
+  await assert.rejects(
+    () => badStore.init(),
+    (error) => error.code === "ERR_SNAPSHOT_HASH_MISMATCH",
+  );
+  assert.equal(await readFile(snapPath, "utf8"), corrupted, "failed recovery must preserve the damaged source for inspection");
 
   // Legacy flat snapshot line ({id, row, ...} without entry wrapper) also supported
   await writeFile(snapPath, JSON.stringify({ id: "legacy_flat", row: { id: "legacy_flat", t: "2026-12-24T10:00:00Z", model: "m", cost: 0.5 } }) + "\n");
