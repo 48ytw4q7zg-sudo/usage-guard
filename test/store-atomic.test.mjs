@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { appendFile, mkdtemp, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -201,6 +202,47 @@ test("archive refuses unreadable and hash-mismatched snapshots", async () => {
       () => new ArchiveStore(archiveDir).init(),
       /Snapshot SHA-256 mismatch.*refusing unsafe recovery/,
     );
+  });
+});
+
+test("archive refuses structurally invalid snapshot records even when the manifest hash matches", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const initial = new ArchiveStore(archiveDir);
+    await initial.init();
+    await initial.applyFeed({ rows: [
+      { id: "valid-before-corruption", seq: 1, t: "2027-01-01T00:00:00.000Z", model: "fixture" },
+    ] });
+    await initial.compact();
+    await initial.close();
+
+    const manifestPath = join(archiveDir, "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const snapshotPath = join(archiveDir, manifest.snapshotFile);
+    const validLine = JSON.parse((await readFile(snapshotPath, "utf8")).trim());
+    const damagedSnapshot = [
+      JSON.stringify(validLine),
+      JSON.stringify({ id: "missing-row", seq: 2 }),
+    ].join("\n") + "\n";
+    await writeFile(snapshotPath, damagedSnapshot, "utf8");
+    manifest.sha256 = createHash("sha256").update(damagedSnapshot, "utf8").digest("hex");
+    await writeFile(manifestPath, JSON.stringify(manifest), "utf8");
+
+    const recovered = new ArchiveStore(archiveDir);
+    await assert.rejects(
+      () => recovered.init(),
+      /Snapshot contains 1 malformed or invalid record.*refusing unsafe recovery/,
+    );
+    assert.equal(recovered.entries.size, 0, "partial rows must not be exposed after failed recovery");
+
+    const files = await readdir(recovered.quarantineDir);
+    assert.equal(files.length, 1);
+    const entries = (await readFile(join(recovered.quarantineDir, files[0]), "utf8"))
+      .trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(entries[0].reason, "snapshot_invalid_record");
+    assert.equal(entries[0].rawLength, JSON.stringify({ id: "missing-row", seq: 2 }).length);
+    assert.match(entries[0].rawSha256, /^[a-f0-9]{64}$/);
+    await recovered.close();
   });
 });
 
