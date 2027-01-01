@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { join } from "node:path";
 import { ArchiveStore, writeJSONAtomic } from "../lib/store.mjs";
@@ -133,6 +133,41 @@ test("partial WAL writes and ENOSPC do not publish uncommitted feed or restore s
   });
 });
 
+
+test("archive refuses missing, malformed, and path-escaping manifests during recovery", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const original = new ArchiveStore(archiveDir);
+    await original.init();
+    await original.applyFeed({ rows: [
+      { id: "recover-me", seq: 1, t: "2027-01-01T00:00:00.000Z", model: "fixture" },
+    ] });
+    await original.compact();
+    await original.close();
+
+    const manifestPath = join(archiveDir, "manifest.json");
+    const validManifest = await readFile(manifestPath, "utf8");
+    await writeFile(manifestPath, "{malformed", "utf8");
+    await assert.rejects(
+      () => new ArchiveStore(archiveDir).init(),
+      /Invalid JSON in manifest\\.json/,
+    );
+
+    const parsedManifest = JSON.parse(validManifest);
+    parsedManifest.snapshotFile = "../../outside.ndjson";
+    await writeFile(manifestPath, JSON.stringify(parsedManifest), "utf8");
+    await assert.rejects(
+      () => new ArchiveStore(archiveDir).init(),
+      /invalid snapshot filename/,
+    );
+
+    await unlink(manifestPath);
+    await assert.rejects(
+      () => new ArchiveStore(archiveDir).init(),
+      /snapshots exist but archive manifest is missing/,
+    );
+  });
+});
 
 test("quarantine records retain integrity metadata without copying raw archive content", async () => {
   await withTempDir(async (root) => {
