@@ -1,10 +1,11 @@
 /**
- * 200,000-row synthetic benchmark for Usage Guard archive, dedup & streaming export (#97).
- * Zero external network, zero writes to Magpie. Uses a temp directory and cleans up.
+ * Scale-configurable synthetic benchmark for Usage Guard archive, dedup & streaming export.
+ * Zero external network and zero writes to Magpie. Uses a temp directory and cleans up.
  *
  * Usage:
  *   node scripts/bench-200k.mjs
- *   BENCH_ROWS=20000 node scripts/bench-200k.mjs   # smaller CI smoke run
+ *   BENCH_ROWS=20000 node scripts/bench-200k.mjs    # smaller smoke run
+ *   BENCH_ROWS=1000000 node scripts/bench-200k.mjs # one-million-row stress run
  */
 import { mkdtemp, rm, stat, writeFile, mkdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
@@ -18,7 +19,15 @@ import { crossSourceAlignment, perAgentReport, detectSessionGaps, computeInvaria
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
 const TOTAL_ROWS = Number(process.env.BENCH_ROWS || 200_000);
-const REMOVED_COUNT = Math.round(TOTAL_ROWS * 0.08); // 8% missing from Magpie (16,000 at 200k)
+if (!Number.isSafeInteger(TOTAL_ROWS) || TOTAL_ROWS < 1 || TOTAL_ROWS > 1_000_000) {
+  throw new Error("BENCH_ROWS must be an integer from 1 to 1,000,000.");
+}
+const REMOVED_COUNT = Math.round(TOTAL_ROWS * 0.08); // 8% missing from Magpie
+const BENCH_LABEL = TOTAL_ROWS === 200_000
+  ? "200k"
+  : TOTAL_ROWS >= 1_000_000 && TOTAL_ROWS % 1_000_000 === 0
+    ? `${TOTAL_ROWS / 1_000_000}m`
+    : String(TOTAL_ROWS);
 
 const rbytes = (n) => (n / (1024 * 1024)).toFixed(1) + " MiB";
 
@@ -205,7 +214,7 @@ async function main() {
     // Persist benchmark report into docs/ (contains zero secrets or local paths)
     const docsDir = join(ROOT, "docs");
     await mkdir(docsDir, { recursive: true });
-    const outPath = join(docsDir, "benchmark-200k-results.json");
+    const outPath = join(docsDir, `benchmark-${BENCH_LABEL}-results.json`);
     await writeFile(outPath, JSON.stringify(results, null, 2) + "\n");
     console.log(`Benchmark report written: ${outPath}`);
   } finally {
