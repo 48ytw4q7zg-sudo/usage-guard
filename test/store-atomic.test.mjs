@@ -134,6 +134,36 @@ test("partial WAL writes and ENOSPC do not publish uncommitted feed or restore s
 });
 
 
+test("quarantine records retain integrity metadata without copying raw archive content", async () => {
+  await withTempDir(async (root) => {
+    const archiveDir = join(root, "archive");
+    const initial = new ArchiveStore(archiveDir);
+    await initial.init();
+    await initial.close();
+
+    const privateToken = "ghp_SYNTHETIC_PRIVATE_TOKEN_1234567890";
+    const privateEmail = "private.person@example.test";
+    const rawLine = "not-json " + JSON.stringify({ token: privateToken, email: privateEmail });
+    await appendFile(join(archiveDir, "journal.ndjson"), rawLine + "\\n", "utf8");
+
+    const recovered = new ArchiveStore(archiveDir);
+    await recovered.init();
+    const files = await readdir(recovered.quarantineDir);
+    assert.equal(files.length, 1);
+    const records = (await readFile(join(recovered.quarantineDir, files[0]), "utf8"))
+      .trim().split("\\n").map((line) => JSON.parse(line));
+    assert.equal(records.length, 1);
+    assert.equal(records[0].rawLength, rawLine.length);
+    assert.match(records[0].rawSha256, /^[a-f0-9]{64}$/);
+    assert.equal(Object.hasOwn(records[0], "rawPreview"), false);
+
+    const quarantineText = JSON.stringify(records);
+    assert.equal(quarantineText.includes(privateToken), false);
+    assert.equal(quarantineText.includes(privateEmail), false);
+    await recovered.close();
+  });
+});
+
 test("archive query index streams recent entries and updates only touched ids", async () => {
   await withTempDir(async (root) => {
     const archiveDir = join(root, "archive");
