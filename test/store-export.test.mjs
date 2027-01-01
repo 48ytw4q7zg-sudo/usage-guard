@@ -12,6 +12,7 @@ test("CSV export neutralizes formula-like text while preserving numeric amounts"
 
   try {
     await store.init();
+    const tab = String.fromCharCode(9);
     await store.applyFeed({
       rows: [{
         id: "csv-formula-fixture",
@@ -33,7 +34,7 @@ test("CSV export neutralizes formula-like text while preserving numeric amounts"
     const csv = await readFile(join(archiveDir, "exports", "usage-2027-01.csv"), "utf8");
 
     assert.ok(csv.includes("'  =HYPERLINK(1)"));
-    assert.ok(csv.includes("'\\t+CMD()"));
+    assert.ok(csv.includes("'" + tab + "+CMD()"));
     assert.ok(csv.includes("\"'@SUM(1,2)\""));
     assert.ok(csv.includes(",-0.5,"));
     assert.ok(csv.includes("safe-request"));
