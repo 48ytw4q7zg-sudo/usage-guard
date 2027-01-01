@@ -150,7 +150,7 @@ test("archive refuses missing, malformed, and path-escaping manifests during rec
     await writeFile(manifestPath, "{malformed", "utf8");
     await assert.rejects(
       () => new ArchiveStore(archiveDir).init(),
-      /Invalid JSON in manifest\\.json/,
+      /Invalid JSON in manifest[.]json/,
     );
 
     const parsedManifest = JSON.parse(validManifest);
