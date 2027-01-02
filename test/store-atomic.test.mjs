@@ -4,7 +4,44 @@ import assert from "node:assert/strict";
 import { appendFile, mkdtemp, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { join } from "node:path";
-import { ArchiveStore, writeJSONAtomic } from "../lib/store.mjs";
+import { Writable } from "node:stream";
+import { ArchiveStore, writeJSONAtomic, writeStreamChunk } from "../lib/store.mjs";
+
+test("writeStreamChunk waits for drain and rejects failed/closed streams", async () => {
+  let completeWrite;
+  const slow = new Writable({
+    highWaterMark: 1,
+    write(_chunk, _encoding, callback) {
+      completeWrite = callback;
+    },
+  });
+
+  const pending = writeStreamChunk(slow, Buffer.from("snapshot-batch"));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(slow.writableNeedDrain, true,
+    "compaction must wait once the sink reaches its high-water mark");
+  completeWrite();
+  await pending;
+  const finished = new Promise((resolve, reject) => {
+    slow.once("finish", resolve);
+    slow.once("error", reject);
+  });
+  slow.end();
+  await finished;
+
+  const failed = new Writable({
+    highWaterMark: 1,
+    write(_chunk, _encoding, callback) {
+      process.nextTick(() => {
+        const error = new Error("synthetic ENOSPC");
+        error.code = "ENOSPC";
+        callback(error);
+      });
+    },
+  });
+  await assert.rejects(() => writeStreamChunk(failed, Buffer.from("disk-full")),
+    (error) => error.code === "ENOSPC");
+});
 
 async function withTempDir(fn) {
   const root = await mkdtemp(join(os.tmpdir(), "usage-guard-atomic-"));
